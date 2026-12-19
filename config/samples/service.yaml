@@ -1,0 +1,48 @@
+# External LB: VIP from the VPC's external subnet, shared by both ports.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: default
+  annotations:
+    # Optional overrides; defaults come from the operator's ConfigMap.
+    # lb.nutanix.com/vpc: "<vpc-uuid>"
+    # lb.nutanix.com/vip-subnet: "<external-or-overlay-subnet-uuid>"
+    # lb.nutanix.com/vip: "10.10.10.50"
+    lb.nutanix.com/health-check-interval: "5"
+    lb.nutanix.com/health-check-unhealthy-threshold: "3"
+spec:
+  type: LoadBalancer
+  loadBalancerClass: nutanix.com/flow-lb
+  externalTrafficPolicy: Cluster
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+    - name: https
+      port: 443
+      targetPort: 8443
+---
+# Category targets: Nutanix picks every VM tagged KubernetesClusterName=prod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: dns
+  namespace: default
+  annotations:
+    lb.nutanix.com/target-mode: category
+    lb.nutanix.com/target-category: KubernetesClusterName=prod
+spec:
+  type: LoadBalancer
+  loadBalancerClass: nutanix.com/flow-lb
+  selector:
+    app: coredns-external
+  ports:
+    - name: dns-udp
+      port: 53
+      protocol: UDP
+    - name: dns-tcp
+      port: 53
+      protocol: TCP
