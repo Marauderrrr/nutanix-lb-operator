@@ -66,7 +66,28 @@ recreating it. To make the operator the default for all LoadBalancer
 Services, disable Cilium LB IPAM / L2 announcements / BGP service
 advertisement and start the operator with `--handle-default-class`.
 
-## Install
+## Install with Helm
+
+```sh
+kubectl create namespace nutanix-lb-system
+kubectl -n nutanix-lb-system create secret generic nutanix-lb-credentials \
+  --from-literal=username=svc-k8s-lb --from-literal=password='…'
+
+helm install nutanix-lb charts/nutanix-lb-operator -n nutanix-lb-system \
+  --set clusterName=prod-k8s \
+  --set prismCentral.host=pc.example.com \
+  --set credentials.existingSecret=nutanix-lb-credentials \
+  --set defaults.vpc=<vpc-uuid> \
+  --set defaults.vipSubnet=<vip-subnet-uuid>
+```
+
+While the GHCR image is private, add a pull secret and pass
+`--set imagePullSecrets[0].name=ghcr-pull`. See
+[`charts/nutanix-lb-operator/values.yaml`](charts/nutanix-lb-operator/values.yaml)
+for every option (health check defaults, category mode, CA bundle,
+ServiceMonitor, PDB, resources, tolerations).
+
+## Install with kustomize
 
 ```sh
 kubectl create namespace nutanix-lb-system

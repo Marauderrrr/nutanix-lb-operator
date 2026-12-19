@@ -1,0 +1,144 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nlb.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nlb.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "nlb.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "nlb.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "nlb.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: manager
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --cluster-name={{ required "clusterName is required" .Values.clusterName }}
+            - --load-balancer-class={{ .Values.loadBalancerClass }}
+            - --handle-default-class={{ .Values.handleDefaultClass }}
+            - --prism-central-host={{ required "prismCentral.host is required" .Values.prismCentral.host }}
+            - --prism-central-port={{ .Values.prismCentral.port }}
+            - --prism-central-insecure={{ .Values.prismCentral.insecure }}
+            {{- if .Values.prismCentral.caCert }}
+            - --prism-central-ca-file=/etc/nutanix-lb/ca/ca.crt
+            {{- end }}
+            {{- with .Values.defaults }}
+            {{- if .vpc }}
+            - --default-vpc={{ .vpc }}
+            {{- end }}
+            {{- if .vipSubnet }}
+            - --default-vip-subnet={{ .vipSubnet }}
+            {{- end }}
+            {{- if .targetSubnet }}
+            - --default-target-subnet={{ .targetSubnet }}
+            {{- end }}
+            - --default-target-mode={{ .targetMode }}
+            {{- if .targetCategory }}
+            - --default-target-category={{ .targetCategory }}
+            {{- end }}
+            - --health-check-interval={{ .healthCheck.intervalSeconds }}
+            - --health-check-timeout={{ .healthCheck.timeoutSeconds }}
+            - --health-check-healthy-threshold={{ .healthCheck.healthyThreshold }}
+            - --health-check-unhealthy-threshold={{ .healthCheck.unhealthyThreshold }}
+            {{- end }}
+            - --resync-period={{ .Values.resyncPeriod }}
+            - --concurrency={{ .Values.concurrency }}
+            - --leader-elect={{ .Values.leaderElection }}
+            - --metrics-bind-address={{ if .Values.metrics.enabled }}:{{ .Values.metrics.port }}{{ else }}0{{ end }}
+            - --health-probe-bind-address=:8081
+            - --zap-log-level={{ .Values.logLevel }}
+            {{- range .Values.extraArgs }}
+            - {{ . }}
+            {{- end }}
+          env:
+            - name: NUTANIX_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "nlb.secretName" . }}
+                  key: username
+            - name: NUTANIX_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "nlb.secretName" . }}
+                  key: password
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+            {{- end }}
+            - name: probes
+              containerPort: 8081
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: probes
+            initialDelaySeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: probes
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          {{- if .Values.prismCentral.caCert }}
+          volumeMounts:
+            - name: ca
+              mountPath: /etc/nutanix-lb/ca
+              readOnly: true
+          {{- end }}
+      {{- if .Values.prismCentral.caCert }}
+      volumes:
+        - name: ca
+          configMap:
+            name: {{ include "nlb.fullname" . }}-ca
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

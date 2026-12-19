@@ -1,0 +1,8 @@
+apiVersion: v2
+name: nutanix-lb-operator
+description: Implements Service type=LoadBalancer with Nutanix Flow Virtual Networking load balancers
+type: application
+version: 0.1.0
+appVersion: "latest"
+keywords: [nutanix, loadbalancer, flow, kubernetes]
+home: https://github.com/Marauderrrr/nutanix-lb-operator
