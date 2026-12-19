@@ -1,0 +1,104 @@
+# -- Unique name of this Kubernetes cluster. Prefixes and tags every Nutanix
+# load balancer session so several clusters can share one Prism Central.
+clusterName: my-cluster
+
+# -- spec.loadBalancerClass this operator serves.
+loadBalancerClass: nutanix.com/flow-lb
+# -- Also serve LoadBalancer Services with no loadBalancerClass. Only enable
+# when no other LB implementation (e.g. Cilium LB IPAM) is active.
+handleDefaultClass: false
+
+prismCentral:
+  # -- Prism Central hostname or IP (required).
+  host: ""
+  port: 9440
+  # -- Skip TLS verification of Prism Central.
+  insecure: false
+  # -- Optional PEM CA bundle for Prism Central.
+  caCert: ""
+
+credentials:
+  # -- Use an existing Secret with keys "username" and "password".
+  # When empty, a Secret is created from username/password below.
+  existingSecret: ""
+  username: ""
+  password: ""
+
+defaults:
+  # -- Flow VPC UUID the load balancers live in (required unless every
+  # Service sets lb.nutanix.com/vpc).
+  vpc: ""
+  # -- Subnet UUID VIPs come from: the VPC's external subnet for external
+  # LBs, an overlay subnet for internal LBs.
+  vipSubnet: ""
+  # -- Optional subnet UUID used to pick which node VM NIC to target.
+  targetSubnet: ""
+  # -- "nics" or "category".
+  targetMode: nics
+  # -- key=value[,key=value] for category target mode.
+  targetCategory: ""
+  # -- Health check defaults; 0 means the Nutanix default.
+  healthCheck:
+    intervalSeconds: 0
+    timeoutSeconds: 0
+    healthyThreshold: 0
+    unhealthyThreshold: 0
+
+# -- How often every Service is re-checked against Nutanix to repair drift.
+resyncPeriod: 10m
+# -- Services reconciled in parallel.
+concurrency: 4
+logLevel: info
+
+image:
+  repository: ghcr.io/marauderrrr/nutanix-lb-operator
+  # -- Defaults to the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+# -- e.g. [{name: ghcr-pull}] — needed while the GHCR package is private.
+imagePullSecrets: []
+
+replicaCount: 2
+leaderElection: true
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+rbac:
+  create: true
+
+metrics:
+  enabled: true
+  port: 8080
+  serviceMonitor:
+    # -- Create a Prometheus Operator ServiceMonitor.
+    enabled: false
+    interval: 30s
+    labels: {}
+
+podAnnotations: {}
+podLabels: {}
+priorityClassName: ""
+extraArgs: []
+extraEnv: []
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+affinity: {}
+topologySpreadConstraints: []
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

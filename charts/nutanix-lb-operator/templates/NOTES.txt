@@ -1,0 +1,20 @@
+nutanix-lb-operator is installed in {{ .Release.Namespace }} for cluster "{{ .Values.clusterName }}".
+
+It serves Services with:
+  spec:
+    type: LoadBalancer
+    loadBalancerClass: {{ .Values.loadBalancerClass }}
+{{- if .Values.handleDefaultClass }}
+and LoadBalancer Services with no class.
+{{- end }}
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "nlb.fullname" . }}
+  kubectl describe svc <name>     # events: Creating, VIPAssigned, TaskFailed...
+{{- if not .Values.defaults.vpc }}
+
+WARNING: defaults.vpc is empty, so every Service must set lb.nutanix.com/vpc.
+{{- end }}
+{{- if not .Values.defaults.vipSubnet }}
+WARNING: defaults.vipSubnet is empty, so every Service must set lb.nutanix.com/vip-subnet.
+{{- end }}

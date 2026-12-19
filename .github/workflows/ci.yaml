@@ -16,6 +16,20 @@ jobs:
       - run: go vet ./...
       - run: go test ./... -race
 
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: |
+          helm lint charts/nutanix-lb-operator --strict \
+            --set prismCentral.host=pc.example.com \
+            --set credentials.existingSecret=creds \
+            --set defaults.vpc=vpc --set defaults.vipSubnet=subnet
+          helm template t charts/nutanix-lb-operator \
+            --set prismCentral.host=pc.example.com \
+            --set credentials.existingSecret=creds > /dev/null
+
   image:
     if: github.event_name == 'push'
     needs: test
